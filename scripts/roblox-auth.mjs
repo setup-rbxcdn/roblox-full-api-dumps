@@ -170,14 +170,18 @@ export async function loginWithPassword(username, password) {
   let response = await fetch(url, init);
   const csrfToken = response.headers.get("x-csrf-token");
   if (response.status === 403 && csrfToken && !response.headers.has("rblx-challenge-id")) {
-    const result = await response.json().catch(() => null);
+    const result = await response.clone().json().catch(() => null);
     if (result?.errors?.[0]?.code === 0) {
       response = await fetch(url, { ...init, headers: { ...headers, "X-CSRF-TOKEN": csrfToken } });
     }
   }
   const cookie = response.ok && getSetCookie(response, ".ROBLOSECURITY");
   if (!cookie) {
-    throw new Error(`Roblox password login returned HTTP ${response.status} without a usable session. Check the login secrets or sign in manually if Roblox requires verification.`);
+    const result = await response.json().catch(() => null);
+    const code = result?.errors?.[0]?.code;
+    const details = Number.isSafeInteger(code) ? `, Roblox error ${code}` : "";
+    const challenge = response.headers.has("rblx-challenge-id") ? "; challenge required" : "";
+    throw new Error(`Roblox password login returned HTTP ${response.status}${details}${challenge} without a usable session. Check the login secrets or sign in manually if Roblox requires verification.`);
   }
   return cookie;
 }

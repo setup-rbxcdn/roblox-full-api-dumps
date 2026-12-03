@@ -37,7 +37,7 @@ export async function validateCookie(cookie) {
     headers: cookieHeaders(cookie),
   });
   if (response.status === 401 || response.status === 403) {
-    throw new Error("Roblox rejected the cookie as unauthenticated. It is invalid, expired, was invalidated by a rotation, or does not match this machine's region/IP.");
+    throw new Error(`Roblox session check (/v1/users/authenticated) returned HTTP ${response.status}. Check the repository's ROBLOSECURITY secret and whether the session is usable from this runner.`);
   }
   if (!response.ok) throw new Error(`ROBLOSECURITY is invalid: ${await responseMessage(response)}`);
   const user = await response.json();
@@ -144,6 +144,9 @@ export async function refreshCookie(cookie) {
     body: "{}",
     redirect: "manual",
   });
+  if (response.status === 401) {
+    throw new Error(`Roblox rejected the session at /v2/logoutfromallsessionsandreauthenticate (HTTP 401). Passing the initial session check does not guarantee rotation is allowed. No replacement cookie was saved; see README.md for recovery.`);
+  }
   const refreshed = getSetCookie(response, ".ROBLOSECURITY");
   if (!refreshed) throw new Error(`Roblox cookie rotation failed: ${await responseMessage(response)}`);
   return refreshed;

@@ -29,6 +29,13 @@ expires. Rotation invalidates the old cookie, so a failed secret update needs
 manual recovery. Both workflows share a concurrency group to prevent rotation
 while Studio is authenticating.
 
+If rotation returns HTTP 401, the initial session check may still have passed.
+The rotation request did not provide a usable replacement, so the workflow
+keeps the previous secret. If the full dump also fails its session check, sign
+in again to the dedicated account, update `ROBLOSECURITY` under **Settings →
+Secrets and variables → Actions**, then start a new **Fetch Full Dump** run for
+the affected version. The Open Cloud workflow uses a separate credential.
+
 Studio authentication credentials are generated with Roblox's first-party
 OAuth/PKCE flow, installed only for the process, and removed when execution
 finishes. The runner is deliberately Actions-only and does not contain local

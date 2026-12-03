@@ -20,7 +20,8 @@ it can supply engine versions that do not appear in regular Studio builds.
 
 - `ROBLOSECURITY`: the full `.ROBLOSECURITY` value for a dedicated account.
 - `ROBLOX_USERNAME`, `ROBLOX_PASSWORD`: optional credentials for the dedicated
-  account. Set both to let **Rotate Roblox cookie** sign in when the stored
+  account. Set both to let **Rotate Roblox cookie** sign in through the Roblox
+  login page in Chromium when the stored
   session is missing or rejected. Run that workflow manually to bootstrap a
   new secret or recover immediately without waiting for the weekly schedule.
 - `SECRET_ROTATION_TOKEN`: a fine-grained PAT able to update this repository's

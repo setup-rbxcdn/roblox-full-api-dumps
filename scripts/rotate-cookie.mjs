@@ -2,7 +2,6 @@
 import {
   RobloxSessionError,
   exchangeAuthenticationTicket,
-  loginWithPassword,
   mask,
   refreshCookie,
   runProcess,
@@ -23,7 +22,8 @@ try {
   } catch (error) {
     if (!(error instanceof RobloxSessionError) || !username || !password) throw error;
     console.log(`${error.message} Trying password login...`);
-    refreshed = await loginWithPassword(username, password);
+    const { loginWithBrowser } = await import("./roblox-browser-login.mjs");
+    refreshed = await loginWithBrowser(username, password);
   }
   mask(refreshed);
   await validateCookie(refreshed);

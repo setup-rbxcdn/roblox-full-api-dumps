@@ -157,39 +157,6 @@ export async function refreshCookie(cookie) {
   return refreshed;
 }
 
-export async function loginWithPassword(username, password) {
-  const url = "https://auth.roblox.com/v2/login";
-  const headers = { "Content-Type": "application/json" };
-  const init = {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ ctype: 1, cvalue: username, password }),
-    redirect: "manual",
-  };
-
-  let response = await fetch(url, init);
-  const csrfToken = response.headers.get("x-csrf-token");
-  let retriedCsrf = false;
-  if (response.status === 403 && csrfToken && !response.headers.has("rblx-challenge-id")) {
-    const result = await response.clone().json().catch(() => null);
-    if (result?.errors?.[0]?.code === 0) {
-      retriedCsrf = true;
-      response = await fetch(url, { ...init, headers: { ...headers, "X-CSRF-TOKEN": csrfToken } });
-    }
-  }
-  const cookie = response.ok && getSetCookie(response, ".ROBLOSECURITY");
-  if (!cookie) {
-    const result = await response.json().catch(() => null);
-    const code = result?.errors?.[0]?.code;
-    const details = Number.isSafeInteger(code) ? `Roblox error ${code}` : "no numeric Roblox error";
-    const challenge = response.headers.has("rblx-challenge-id") ? "; challenge required" : "";
-    const contentType = response.headers.get("content-type") ?? "";
-    const bodyType = result !== null ? "JSON" : contentType.includes("text/html") ? "HTML" : "empty or non-JSON";
-    throw new Error(`Roblox password login returned HTTP ${response.status} without a usable session (${details}; ${bodyType} response; CSRF header on first response: ${Boolean(csrfToken)}; CSRF retried: ${retriedCsrf}${challenge}). Check the login secrets or sign in manually if Roblox requires verification.`);
-  }
-  return cookie;
-}
-
 export async function runProcess(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {

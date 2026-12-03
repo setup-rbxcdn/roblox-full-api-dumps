@@ -14,12 +14,13 @@ export async function loginWithBrowser(username, password) {
     }
     await page.locator("#login-username").fill(username);
     await page.locator("#login-password").fill(password);
+    const submit = page.locator("#login-button, form:has(#login-password) button[type=submit]").filter({ visible: true });
     let [response] = await Promise.all([
       page.waitForResponse((response) => {
         const url = new URL(response.url());
         return url.origin === "https://auth.roblox.com" && url.pathname === "/v2/login" && response.request().method() === "POST";
       }),
-      page.locator("#login-button").click(),
+      submit.click(),
     ]);
     const headers = response.headers();
     if (response.status() === 403 && headers["x-csrf-token"] && !headers["rblx-challenge-id"]) {

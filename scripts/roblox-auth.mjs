@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 
+export class RobloxSessionError extends Error {}
+
 export function mask(value) {
   if (process.env.GITHUB_ACTIONS && value) console.log(`::add-mask::${value}`);
 }
@@ -37,7 +39,7 @@ export async function validateCookie(cookie) {
     headers: cookieHeaders(cookie),
   });
   if (response.status === 401 || response.status === 403) {
-    throw new Error(`Roblox session check (/v1/users/authenticated) returned HTTP ${response.status}. Check the repository's ROBLOSECURITY secret and whether the session is usable from this runner.`);
+    throw new RobloxSessionError(`Roblox session check (/v1/users/authenticated) returned HTTP ${response.status}. Check the repository's ROBLOSECURITY secret and whether the session is usable from this runner.`);
   }
   if (!response.ok) throw new Error(`ROBLOSECURITY is invalid: ${await responseMessage(response)}`);
   const user = await response.json();
@@ -51,6 +53,9 @@ async function getCsrfToken(cookie) {
     headers: cookieHeaders(cookie),
   });
   const token = response.headers.get("x-csrf-token");
+  if (!token && response.status === 401) {
+    throw new RobloxSessionError("Roblox rejected the session while obtaining a CSRF token (HTTP 401).");
+  }
   if (!token) throw new Error(`Could not obtain Roblox CSRF token: ${await responseMessage(response)}`);
   return token;
 }
@@ -145,11 +150,36 @@ export async function refreshCookie(cookie) {
     redirect: "manual",
   });
   if (response.status === 401) {
-    throw new Error(`Roblox rejected the session at /v2/logoutfromallsessionsandreauthenticate (HTTP 401). Passing the initial session check does not guarantee rotation is allowed. No replacement cookie was saved; see README.md for recovery.`);
+    throw new RobloxSessionError("Roblox rejected the session at /v2/logoutfromallsessionsandreauthenticate (HTTP 401). Passing the initial session check does not guarantee rotation is allowed.");
   }
   const refreshed = getSetCookie(response, ".ROBLOSECURITY");
   if (!refreshed) throw new Error(`Roblox cookie rotation failed: ${await responseMessage(response)}`);
   return refreshed;
+}
+
+export async function loginWithPassword(username, password) {
+  const url = "https://auth.roblox.com/v2/login";
+  const headers = { "Content-Type": "application/json" };
+  const init = {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ctype: 1, cvalue: username, password }),
+    redirect: "manual",
+  };
+
+  let response = await fetch(url, init);
+  const csrfToken = response.headers.get("x-csrf-token");
+  if (response.status === 403 && csrfToken && !response.headers.has("rblx-challenge-id")) {
+    const result = await response.json().catch(() => null);
+    if (result?.errors?.[0]?.code === 0) {
+      response = await fetch(url, { ...init, headers: { ...headers, "X-CSRF-TOKEN": csrfToken } });
+    }
+  }
+  const cookie = response.ok && getSetCookie(response, ".ROBLOSECURITY");
+  if (!cookie) {
+    throw new Error(`Roblox password login returned HTTP ${response.status} without a usable session. Check the login secrets or sign in manually if Roblox requires verification.`);
+  }
+  return cookie;
 }
 
 export async function runProcess(command, args, options = {}) {

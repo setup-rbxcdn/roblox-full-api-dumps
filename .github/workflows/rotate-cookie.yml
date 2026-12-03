@@ -26,5 +26,7 @@ jobs:
       - name: Rotate, normalize, and save cookie
         env:
           ROBLOSECURITY: ${{ secrets.ROBLOSECURITY }}
+          ROBLOX_USERNAME: ${{ secrets.ROBLOX_USERNAME }}
+          ROBLOX_PASSWORD: ${{ secrets.ROBLOX_PASSWORD }}
           GH_TOKEN: ${{ secrets.SECRET_ROTATION_TOKEN }}
         run: node scripts/rotate-cookie.mjs

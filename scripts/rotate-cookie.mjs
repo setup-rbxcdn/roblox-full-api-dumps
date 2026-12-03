@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import {
+  RobloxSessionError,
   exchangeAuthenticationTicket,
+  loginWithPassword,
   mask,
   refreshCookie,
   runProcess,
@@ -9,22 +11,29 @@ import {
 
 try {
   if (!process.env.GITHUB_ACTIONS) throw new Error("Cookie rotation is only enabled in GitHub Actions");
-  if (!process.env.ROBLOSECURITY) throw new Error("ROBLOSECURITY is missing");
   if (!process.env.GH_TOKEN) throw new Error("GH_TOKEN (the SECRET_ROTATION_TOKEN secret) is missing");
 
-  await validateCookie(process.env.ROBLOSECURITY);
-  console.log("Roblox authentication succeeded; rotating cookie...");
-  const refreshed = await refreshCookie(process.env.ROBLOSECURITY);
+  const { ROBLOSECURITY: current, ROBLOX_USERNAME: username, ROBLOX_PASSWORD: password } = process.env;
+  let refreshed;
+  try {
+    if (!current) throw new RobloxSessionError("ROBLOSECURITY is missing");
+    await validateCookie(current);
+    console.log("Roblox session check passed; rotating cookie...");
+    refreshed = await refreshCookie(current);
+  } catch (error) {
+    if (!(error instanceof RobloxSessionError) || !username || !password) throw error;
+    console.log(`${error.message} Trying password login...`);
+    refreshed = await loginWithPassword(username, password);
+  }
   mask(refreshed);
   await validateCookie(refreshed);
   const saveSecret = (value) =>
     runProcess("gh", ["secret", "set", "ROBLOSECURITY", "--repo", process.env.GITHUB_REPOSITORY], {
       input: value,
-      env: process.env,
+      env: { ...process.env, ROBLOX_USERNAME: undefined, ROBLOX_PASSWORD: undefined, ROBLOSECURITY: undefined },
     });
 
-  // Persist immediately: the refresh already invalidated the previous cookie,
-  // so the replacement must be saved before attempting any further request.
+  // Save the validated replacement before attempting normalization.
   await saveSecret(refreshed);
   console.log("Replacement ROBLOSECURITY saved.");
 

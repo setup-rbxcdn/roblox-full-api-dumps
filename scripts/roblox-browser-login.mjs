@@ -15,9 +15,9 @@ export async function loginWithBrowser(username, password) {
     await page.locator("#login-username").fill(username);
     await page.locator("#login-password").fill(password);
     let [response] = await Promise.all([
-      page.waitForResponse(async (response) => {
-        if (response.url() !== "https://auth.roblox.com/v2/login" || response.request().method() !== "POST") return false;
-        return true;
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.origin === "https://auth.roblox.com" && url.pathname === "/v2/login" && response.request().method() === "POST";
       }),
       page.locator("#login-button").click(),
     ]);

@@ -14,16 +14,28 @@ export async function loginWithBrowser(username, password) {
     }
     await page.locator("#login-username").fill(username);
     await page.locator("#login-password").fill(password);
-    const [response] = await Promise.all([
+    let [response] = await Promise.all([
       page.waitForResponse(async (response) => {
         if (response.url() !== "https://auth.roblox.com/v2/login" || response.request().method() !== "POST") return false;
-        const headers = response.headers();
-        if (response.status() !== 403 || !headers["x-csrf-token"] || headers["rblx-challenge-id"]) return true;
-        const result = await response.json().catch(() => null);
-        return result?.errors?.[0]?.code !== 0;
+        return true;
       }),
       page.locator("#login-button").click(),
     ]);
+    const headers = response.headers();
+    if (response.status() === 403 && headers["x-csrf-token"] && !headers["rblx-challenge-id"]) {
+      const request = response.request();
+      const body = request.postData();
+      if (!body) throw new RobloxBrowserLoginError("Roblox login request did not include a replayable payload.");
+      response = await context.request.post(response.url(), {
+        data: body,
+        headers: {
+          "Content-Type": request.headers()["content-type"] ?? "application/json",
+          "X-CSRF-TOKEN": headers["x-csrf-token"],
+          Origin: new URL(loginUrl).origin,
+          Referer: loginUrl,
+        },
+      });
+    }
     const cookie = (await context.cookies(loginUrl)).find(({ name }) => name === ".ROBLOSECURITY");
     if (!response.ok() || !cookie?.value) {
       const challenge = response.headers()["rblx-challenge-id"] ? "; verification required" : "";
